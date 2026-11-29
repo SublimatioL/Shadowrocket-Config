@@ -24,6 +24,7 @@ SHARED_ROOTS = {
     "amazonaws.com", "cloudfront.net", "azurewebsites.net", "cloudflare.net",
 }
 APP_REAL_IP_DOMAINS = (
+    "push.apple.com", "mail.me.com",
     "qq.com", "weixin.com", "wechat.com", "servicewechat.com",
     "weixinbridge.com", "tenpay.com", "gtimg.com", "gtimg.cn",
     "qpic.cn", "qlogo.cn", "unionpay.com", "unionpaysecure.com",
@@ -268,12 +269,23 @@ def check_profile(proxy_text, pending=False):
         row[0] in {"IP-CIDR", "IP-CIDR6"} and row[1] == "::/0" and row[2] == "REJECT"
         for row in rules
     ), "IPv6 catch-all rejection"
-    assert not any(
-        row[0] == "DOMAIN-SUFFIX"
-        and row[1] in {"apple.com", "itunes.apple.com", "cdn-apple.com", "aaplimg.com", "applemusic.com"}
-        and row[2] == "DIRECT"
-        for row in rules
-    ), "broad Apple suffix direct"
+    apple_direct_idx = min(
+        rules.index(["DOMAIN-SUFFIX", "apple.com", "DIRECT"]),
+        rules.index(["DOMAIN-SUFFIX", "icloud.com", "DIRECT"]),
+    )
+    for apple_proxy_rule in (
+        ["DOMAIN", "apple-relay.apple.com", "PROXY"],
+        ["DOMAIN", "gspe1-ssl.ls.apple.com", "PROXY"],
+        ["DOMAIN", "guzzoni.apple.com", "PROXY"],
+        ["DOMAIN-SUFFIX", "smoot.apple.com", "PROXY"],
+        ["DOMAIN", "mask.icloud.com", "PROXY"],
+        ["DOMAIN-SUFFIX", "tv.apple.com", "PROXY"],
+        ["DOMAIN", "play-edge.itunes.apple.com", "PROXY"],
+        ["DOMAIN-SUFFIX", "apple.news", "PROXY"],
+        ["DOMAIN-SUFFIX", "books.apple.com", "PROXY"],
+        ["DOMAIN-SUFFIX", "fitness.apple.com", "PROXY"],
+    ):
+        assert rules.index(apple_proxy_rule) < apple_direct_idx, "Apple proxy must precede Apple direct"
     first_remote = next(i for i, row in enumerate(rules) if row[0] == "RULE-SET")
     for hostname in ("dns.alidns.com", "doh.pub"):
         assert rules.index(["DOMAIN", hostname, "DIRECT"]) < first_remote
@@ -359,15 +371,25 @@ def check_profile(proxy_text, pending=False):
         "unclassified-review-sample.jdcloud.com": "PROXY",
         "user.95516.com": "DIRECT", "wallet.95516.com": "DIRECT",
         "yunshanfu.unionpay.com": "DIRECT", "appcashier.95516.com": "DIRECT",
-        "updates.cdn-apple.com": "DIRECT",
+        "updates.cdn-apple.com": "DIRECT", "iosapps.itunes.apple.com": "DIRECT",
+        "apps.apple.com": "DIRECT", "www.icloud.com": "DIRECT",
+        "imap.mail.me.com": "DIRECT", "p101-imap.mail.me.com": "DIRECT",
+        "smtp.mail.me.com": "DIRECT", "courier.push.apple.com": "DIRECT",
         "music.apple.com": "DIRECT", "amp-api.music.apple.com": "DIRECT",
         "play.itunes.apple.com": "DIRECT", "fpinit.itunes.apple.com": "DIRECT",
         "aod-ssl.itunes.apple.com": "DIRECT", "aod.itunes.apple.com": "DIRECT",
         "streamingaudio.itunes.apple.com": "DIRECT", "audio-ssl.itunes.apple.com": "DIRECT",
         "mvod.itunes.apple.com": "DIRECT", "bag.itunes.apple.com": "DIRECT",
         "init.itunes.apple.com": "DIRECT",
+        "apple-relay.apple.com": "PROXY", "gspe1-ssl.ls.apple.com": "PROXY",
+        "guzzoni.apple.com": "PROXY", "guzzoni.smoot.apple.com": "PROXY",
+        "seed.siri.apple.com": "PROXY", "mask.icloud.com": "PROXY",
+        "mask-h2.icloud.com": "PROXY", "tv.apple.com": "PROXY",
+        "play-edge.itunes.apple.com": "PROXY", "np-edge.itunes.apple.com": "PROXY",
         "hls.itunes.apple.com": "PROXY", "hls-amt.itunes.apple.com": "PROXY",
-        "uts-api.itunes.apple.com": "PROXY",
+        "uts-api.itunes.apple.com": "PROXY", "apple.news": "PROXY",
+        "news-client.apple.com": "PROXY", "books.apple.com": "PROXY",
+        "books.itunes.apple.com": "PROXY", "fitness.apple.com": "PROXY",
     }
     for domain in SHARED_ROOTS:
         cases["unclassified-review-sample." + domain] = "PROXY"
@@ -403,12 +425,6 @@ def check_profile(proxy_text, pending=False):
             assert not any(
                 fnmatch.fnmatchcase(domain, p) for p in real_ip_patterns
             ), domain
-    if proxy:
-        for domain in (
-            "play-edge.itunes.apple.com", "np-edge.itunes.apple.com", "guzzoni.apple.com",
-            "iosapps.itunes.apple.com",
-        ):
-            assert policy(domain) == "PROXY", domain
     # Model missing tables; native download/compile failures require device testing.
     independent_cases = {
         domain: expected for domain, expected in cases.items()

@@ -1,5 +1,5 @@
 # Modified from Loyalsoldier/surge-rules; GPL-3.0
-# Source: https://raw.githubusercontent.com/Loyalsoldier/surge-rules/3a2dbeeafe447f0fab695ec1c9703bd0b88d665b/ruleset/direct.txt
+# Source: https://raw.githubusercontent.com/Loyalsoldier/surge-rules/feeee60e5052d3cc36113e2629791293761b71ff/ruleset/direct.txt
 # Regional additions: cloud-direct.list
 DOMAIN,account-cn.alibabacloud.com
 DOMAIN,ads3-normal-hl.zijieapi.com
@@ -33086,6 +33086,7 @@ DOMAIN-SUFFIX,flaredup.com
 DOMAIN-SUFFIX,flash8.net
 DOMAIN-SUFFIX,flash8f.com
 DOMAIN-SUFFIX,flashcat.cloud
+DOMAIN-SUFFIX,flashduty.com
 DOMAIN-SUFFIX,flashgame163.com
 DOMAIN-SUFFIX,flashgene.com
 DOMAIN-SUFFIX,flashkrypton.com

@@ -123,11 +123,25 @@ class ProfileTests(unittest.TestCase):
             "DOMAIN-SUFFIX,apple.com,DIRECT\n# Apple Proxy\n", 1,
         ), "Apple proxy must precede Apple direct")
 
-    def test_preserves_private_relay_before_icloud_dns(self):
+    def test_preserves_relay_and_tv_before_apple_defaults(self):
         original = rules.PROFILE.read_text(encoding="utf-8")
-        rule = "DOMAIN-SUFFIX,apple-dns.net,DIRECT\n"
-        moved = original.replace(rule, "", 1).replace("# Apple Proxy\n", rule + "# Apple Proxy\n", 1)
-        self.check_rejected_profile(original, moved, "Apple proxy must precede Apple direct")
+        for suffix in ("apple-dns.net", "applemusic.com", "apple"):
+            with self.subTest(suffix=suffix):
+                rule = f"DOMAIN-SUFFIX,{suffix},DIRECT\n"
+                moved = original.replace(rule, "", 1).replace(
+                    "# Apple Proxy\n", rule + "# Apple Proxy\n", 1,
+                )
+                self.check_rejected_profile(original, moved, "Apple proxy must precede Apple direct")
+
+    def test_rejects_expanded_push_networks(self):
+        original = rules.PROFILE.read_text(encoding="utf-8")
+        for cidr, expanded in (
+            ("17.249.0.0/16", "17.0.0.0/8"), ("2403:300:a42::/48", "2403:300::/32"),
+        ):
+            with self.subTest(cidr=cidr):
+                self.check_rejected_profile(
+                    original, original.replace(cidr, expanded, 1), "APNs fallback ranges",
+                )
 
     def test_icloud_and_game_update_routes_are_local(self):
         original = rules.PROFILE.read_text(encoding="utf-8")

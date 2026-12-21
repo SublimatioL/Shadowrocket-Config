@@ -19,7 +19,7 @@ Personal settings with IPv6 enabled, without IPv6 preference.
 - GeoIP checks available addresses without requesting a lookup. Unmatched domains use the proxy.
 - Rules use checked snapshots. Update the profile to receive a newer snapshot.
 - Shared cloud domains use scoped mainland storage rules.
-- Blocked or region-restricted Apple services (Apple Intelligence, Siri, Private Relay, Apple TV+, Apple News, Apple Books, Apple Fitness+) use PROXY ahead of general Apple and iCloud DIRECT rules.
+- Apple services, including Siri, Search and Maps, use DIRECT by default. Selected Apple Intelligence, Private Relay, TV+, News, Books and Fitness+ hosts use PROXY.
 - Enable UDP on a compatible node when needed.
 - Keep the CONNECT test URL unchanged when comparing nodes.
 - Check node-level IPv6 settings separately and avoid conflicting DNS or routing overrides.

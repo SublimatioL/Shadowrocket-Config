@@ -42,6 +42,12 @@ PAYMENT_DOMAINS = (
     "unionpay.com", "unionpay.net", "unionpaysecure.com", "chinaunionpay.com",
     "95516.com", "95516.net", "chinapay.com", "chinaums.com",
 )
+# Apple Support 102266: use the narrower APNs ranges, not all of 17/8.
+APNS_NETWORKS = (
+    "17.249.0.0/16", "17.252.0.0/16", "17.57.144.0/22", "17.188.128.0/18",
+    "17.188.20.0/23", "2620:149:a44::/48", "2403:300:a42::/48",
+    "2403:300:a51::/48", "2a01:b740:a42::/48",
+)
 REPO_RAW = "https://raw.githubusercontent.com/SublimatioL/Shadowrocket-Config/"
 
 
@@ -264,18 +270,16 @@ def check_profile(proxy_text, pending=False):
         for row in rules
     ), "IPv6 catch-all rejection"
     apple_direct_idx = min(
-        rules.index(["DOMAIN-SUFFIX", "apple.com", "DIRECT"]),
-        rules.index(["DOMAIN-SUFFIX", "icloud.com", "DIRECT"]),
-        rules.index(["DOMAIN-SUFFIX", "apple-dns.net", "DIRECT"]),
+        rules.index(["DOMAIN-SUFFIX", suffix, "DIRECT"])
+        for suffix in ("apple", "apple.com", "icloud.com", "apple-dns.net", "applemusic.com")
     )
     for apple_proxy_rule in (
         ["DOMAIN", "apple-relay.apple.com", "PROXY"],
-        ["DOMAIN", "gspe1-ssl.ls.apple.com", "PROXY"],
-        ["DOMAIN", "guzzoni.apple.com", "PROXY"],
-        ["DOMAIN-SUFFIX", "smoot.apple.com", "PROXY"],
         ["DOMAIN", "mask.icloud.com", "PROXY"],
         ["DOMAIN-SUFFIX", "mask.apple-dns.net", "PROXY"],
         ["DOMAIN-SUFFIX", "tv.apple.com", "PROXY"],
+        ["DOMAIN-SUFFIX", "appletvapp.apple", "PROXY"],
+        ["DOMAIN", "tv.applemusic.com", "PROXY"],
         ["DOMAIN", "play-edge.itunes.apple.com", "PROXY"],
         ["DOMAIN-SUFFIX", "apple.news", "PROXY"],
         ["DOMAIN-SUFFIX", "books.apple.com", "PROXY"],
@@ -312,6 +316,14 @@ def check_profile(proxy_text, pending=False):
         "proxy.txt", "direct.list", "telegramcidr.txt",
     ]
     assert [row[2:] for row in remote_rules] == [["PROXY"], ["DIRECT"], ["PROXY", "no-resolve"]]
+    fallback_ips = [
+        row for row in rules[rules.index(remote_rules[-1]) + 1:]
+        if row[0] in {"IP-CIDR", "IP-CIDR6"}
+    ]
+    assert len(fallback_ips) == len(APNS_NETWORKS), "APNs fallback ranges"
+    for cidr in APNS_NETWORKS:
+        kind = "IP-CIDR6" if ipaddress.ip_network(cidr).version == 6 else "IP-CIDR"
+        assert [kind, cidr, "DIRECT", "no-resolve"] in fallback_ips, "APNs fallback ranges"
     if not pending:
         direct_url = remote_rules[1][1]
         assert direct_url.startswith(REPO_RAW)
@@ -393,9 +405,28 @@ def check_profile(proxy_text, pending=False):
         "streamingaudio.itunes.apple.com": "DIRECT", "audio-ssl.itunes.apple.com": "DIRECT",
         "mvod.itunes.apple.com": "DIRECT", "bag.itunes.apple.com": "DIRECT",
         "init.itunes.apple.com": "DIRECT",
-        "apple-relay.apple.com": "PROXY", "gspe1-ssl.ls.apple.com": "PROXY",
-        "guzzoni.apple.com": "PROXY", "guzzoni.smoot.apple.com": "PROXY",
-        "seed.siri.apple.com": "PROXY", "mask.icloud.com": "PROXY",
+        "gspe1-ssl.ls.apple.com": "DIRECT", "maps.apple.com": "DIRECT",
+        "guzzoni.apple.com": "DIRECT", "guzzoni.smoot.apple.com": "DIRECT",
+        "seed.siri.apple.com": "DIRECT", "search.smoot.apple.com": "DIRECT",
+        "token.safebrowsing.apple": "DIRECT", "app-site-association.networking.apple": "DIRECT",
+        "apple.cn": "DIRECT", "apple.co": "DIRECT", "icloud.net.cn": "DIRECT",
+        "apple-dns.com": "DIRECT", "apple-dns.cn": "DIRECT", "apple-dns.com.cn": "DIRECT",
+        "mac.com": "DIRECT", "appstore.com": "DIRECT", "appsto.re": "DIRECT",
+        "itunes.com": "DIRECT", "applemusic.com": "DIRECT", "musickit.net": "DIRECT",
+        "applepodcasts.com": "DIRECT", "podcasts.apple.com": "DIRECT", "www.shazam.com": "DIRECT",
+        "upload.appleschoolcontent.com": "DIRECT", "icons.axm-usercontent-apple.com": "DIRECT",
+        "appldnld.apple.com.edgesuite.net": "DIRECT", "valid.origin-apple.com.akadns.net": "DIRECT",
+        "certs-lb.apple.com.akadns.net": "DIRECT", "www.apple.com.edgekey.net": "DIRECT",
+        "icloud.com.akadns.net": "DIRECT", "icloud.com.edgekey.net": "DIRECT",
+        "other.akadns.net": "PROXY", "other.edgekey.net": "PROXY", "other.edgesuite.net": "PROXY",
+        "apple.com.unrelated.example": "PROXY", "notapplemusic.com.unrelated.example": "PROXY",
+        "apple-relay.apple.com": "PROXY", "apple-relay.cloudflare.com": "PROXY",
+        "apple-relay.fastly-edge.com": "PROXY", "cp4.cloudflare.com": "PROXY",
+        "mask.icloud.com": "PROXY", "news.apple.com": "PROXY",
+        "tv.applemusic.com": "PROXY", "appletvapp.apple": "PROXY",
+        "hls-svod.itunes.apple.com": "PROXY", "apple-tv-plus-press.apple.com": "PROXY",
+        "news-client-search.apple.com": "PROXY", "news-assets.apple.com": "PROXY",
+        "news-edge.apple.com": "PROXY", "news-events.apple.com": "PROXY",
         "mask.apple-dns.net": "PROXY", "apple-relay.mask.apple-dns.net": "PROXY",
         "sample.mask.apple-dns.net": "PROXY", "mask-api.icloud.com": "PROXY",
         "mask-h2.icloud.com": "PROXY", "tv.apple.com": "PROXY",

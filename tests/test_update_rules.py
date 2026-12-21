@@ -123,6 +123,26 @@ class ProfileTests(unittest.TestCase):
             "DOMAIN-SUFFIX,apple.com,DIRECT\n# Apple Proxy\n", 1,
         ), "Apple proxy must precede Apple direct")
 
+    def test_preserves_private_relay_before_icloud_dns(self):
+        original = rules.PROFILE.read_text(encoding="utf-8")
+        rule = "DOMAIN-SUFFIX,apple-dns.net,DIRECT\n"
+        moved = original.replace(rule, "", 1).replace("# Apple Proxy\n", rule + "# Apple Proxy\n", 1)
+        self.check_rejected_profile(original, moved, "Apple proxy must precede Apple direct")
+
+    def test_icloud_and_game_update_routes_are_local(self):
+        original = rules.PROFILE.read_text(encoding="utf-8")
+        for domain in ("apzones.com", "gclouddolphin.com"):
+            with self.subTest(domain=domain):
+                self.check_rejected_profile(original, original.replace(
+                    f"DOMAIN-SUFFIX,{domain},DIRECT\n", "", 1,
+                ), domain)
+
+    def test_requires_exact_certificate_host(self):
+        original = rules.PROFILE.read_text(encoding="utf-8")
+        self.check_rejected_profile(original, original.replace(
+            "DOMAIN,ocsp.digicert.cn,DIRECT", "DOMAIN-SUFFIX,digicert.cn,DIRECT", 1,
+        ), "ocsp.digicert.cn")
+
 
 class SnapshotTests(unittest.TestCase):
     upstream = "a" * 40

@@ -266,6 +266,7 @@ def check_profile(proxy_text, pending=False):
     apple_direct_idx = min(
         rules.index(["DOMAIN-SUFFIX", "apple.com", "DIRECT"]),
         rules.index(["DOMAIN-SUFFIX", "icloud.com", "DIRECT"]),
+        rules.index(["DOMAIN-SUFFIX", "apple-dns.net", "DIRECT"]),
     )
     for apple_proxy_rule in (
         ["DOMAIN", "apple-relay.apple.com", "PROXY"],
@@ -273,6 +274,7 @@ def check_profile(proxy_text, pending=False):
         ["DOMAIN", "guzzoni.apple.com", "PROXY"],
         ["DOMAIN-SUFFIX", "smoot.apple.com", "PROXY"],
         ["DOMAIN", "mask.icloud.com", "PROXY"],
+        ["DOMAIN-SUFFIX", "mask.apple-dns.net", "PROXY"],
         ["DOMAIN-SUFFIX", "tv.apple.com", "PROXY"],
         ["DOMAIN", "play-edge.itunes.apple.com", "PROXY"],
         ["DOMAIN-SUFFIX", "apple.news", "PROXY"],
@@ -281,6 +283,9 @@ def check_profile(proxy_text, pending=False):
     ):
         assert rules.index(apple_proxy_rule) < apple_direct_idx, "Apple proxy must precede Apple direct"
     first_remote = next(i for i, row in enumerate(rules) if row[0] == "RULE-SET")
+    for domain in ("apzones.com", "apple-dns.net", "gclouddolphin.com"):
+        assert ["DOMAIN-SUFFIX", domain, "DIRECT"] in rules[:first_remote], domain
+    assert ["DOMAIN", "ocsp.digicert.cn", "DIRECT"] in rules[:first_remote], "ocsp.digicert.cn"
     for hostname, addresses in domestic_hosts.items():
         assert settings["Host"].get(hostname, "").split(",") == addresses, hostname
         assert rules.index(["DOMAIN", hostname, "DIRECT"]) < first_remote
@@ -352,6 +357,9 @@ def check_profile(proxy_text, pending=False):
         "nas.home.arpa": "DIRECT", "dns.alidns.com": "DIRECT",
         "doh.pub": "DIRECT", "captive.apple.com": "DIRECT",
         "time.apple.com": "DIRECT", "mp.weixin.qq.com": "DIRECT",
+        "lolm.qq.com": "DIRECT", "game.gtimg.cn": "DIRECT",
+        "dldir1.qq.com": "DIRECT", "sample.gclouddolphin.com": "DIRECT",
+        "gclouddolphin.com.unrelated.example": "PROXY",
         "mobile.alipay.com": "DIRECT", "www.icbc.com.cn": "DIRECT",
         "api.amap.com": "DIRECT", "www.bilibili.com": "DIRECT",
         "api.douyin.com": "DIRECT", "www.jd.com": "DIRECT",
@@ -369,6 +377,14 @@ def check_profile(proxy_text, pending=False):
         "yunshanfu.unionpay.com": "DIRECT", "appcashier.95516.com": "DIRECT",
         "updates.cdn-apple.com": "DIRECT", "iosapps.itunes.apple.com": "DIRECT",
         "apps.apple.com": "DIRECT", "www.icloud.com": "DIRECT",
+        "account.apple.com": "DIRECT", "appleid.cdn-apple.com": "DIRECT",
+        "idmsa.apple.com": "DIRECT", "gsa.apple.com": "DIRECT",
+        "setup.icloud.com": "DIRECT", "setup.icloud.com.cn": "DIRECT",
+        "probe.icloud.com": "DIRECT", "pong.icloud.com": "DIRECT",
+        "sample.apzones.com": "DIRECT", "sample.apple-dns.net": "DIRECT",
+        "ocsp.digicert.cn": "DIRECT", "ocsp.digicert.com": "PROXY",
+        "apzones.com.unrelated.example": "PROXY",
+        "apple-dns.net.unrelated.example": "PROXY",
         "imap.mail.me.com": "DIRECT", "p101-imap.mail.me.com": "DIRECT",
         "smtp.mail.me.com": "DIRECT", "courier.push.apple.com": "DIRECT",
         "music.apple.com": "DIRECT", "amp-api.music.apple.com": "DIRECT",
@@ -380,6 +396,8 @@ def check_profile(proxy_text, pending=False):
         "apple-relay.apple.com": "PROXY", "gspe1-ssl.ls.apple.com": "PROXY",
         "guzzoni.apple.com": "PROXY", "guzzoni.smoot.apple.com": "PROXY",
         "seed.siri.apple.com": "PROXY", "mask.icloud.com": "PROXY",
+        "mask.apple-dns.net": "PROXY", "apple-relay.mask.apple-dns.net": "PROXY",
+        "sample.mask.apple-dns.net": "PROXY", "mask-api.icloud.com": "PROXY",
         "mask-h2.icloud.com": "PROXY", "tv.apple.com": "PROXY",
         "play-edge.itunes.apple.com": "PROXY", "np-edge.itunes.apple.com": "PROXY",
         "hls.itunes.apple.com": "PROXY", "hls-amt.itunes.apple.com": "PROXY",

@@ -123,6 +123,16 @@ class ProfileTests(unittest.TestCase):
             "DOMAIN-SUFFIX,apple.com,DIRECT\n# Apple Proxy\n", 1,
         ), "Apple proxy must precede Apple direct")
 
+    def test_preserves_media_exceptions_before_apple_defaults(self):
+        original = rules.PROFILE.read_text(encoding="utf-8")
+        for suffix in ("podcasts.apple.com", "applepodcasts.com", "shazam.com"):
+            with self.subTest(suffix=suffix):
+                rule = f"DOMAIN-SUFFIX,{suffix},PROXY\n"
+                moved = original.replace(rule, "", 1).replace(
+                    "# Remote rules\n", rule + "# Remote rules\n", 1,
+                )
+                self.check_rejected_profile(original, moved, "Apple proxy must precede Apple direct")
+
     def test_preserves_relay_and_tv_before_apple_defaults(self):
         original = rules.PROFILE.read_text(encoding="utf-8")
         for suffix in ("apple-dns.net", "applemusic.com", "apple"):

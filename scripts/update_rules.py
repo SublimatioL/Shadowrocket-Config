@@ -284,6 +284,11 @@ def check_profile(proxy_text, pending=False):
         ["DOMAIN-SUFFIX", "apple.news", "PROXY"],
         ["DOMAIN-SUFFIX", "books.apple.com", "PROXY"],
         ["DOMAIN-SUFFIX", "fitness.apple.com", "PROXY"],
+        ["DOMAIN-SUFFIX", "podcasts.apple.com", "PROXY"],
+        ["DOMAIN-SUFFIX", "applepodcasts.com", "PROXY"],
+        ["DOMAIN", "podcasters.apple.com", "PROXY"],
+        ["DOMAIN", "podcastsconnect.apple.com", "PROXY"],
+        ["DOMAIN-SUFFIX", "shazam.com", "PROXY"],
     ):
         assert rules.index(apple_proxy_rule) < apple_direct_idx, "Apple proxy must precede Apple direct"
     first_remote = next(i for i, row in enumerate(rules) if row[0] == "RULE-SET")
@@ -413,7 +418,10 @@ def check_profile(proxy_text, pending=False):
         "apple-dns.com": "DIRECT", "apple-dns.cn": "DIRECT", "apple-dns.com.cn": "DIRECT",
         "mac.com": "DIRECT", "appstore.com": "DIRECT", "appsto.re": "DIRECT",
         "itunes.com": "DIRECT", "applemusic.com": "DIRECT", "musickit.net": "DIRECT",
-        "applepodcasts.com": "DIRECT", "podcasts.apple.com": "DIRECT", "www.shazam.com": "DIRECT",
+        "applepodcasts.com": "PROXY", "podcasts.apple.com": "PROXY",
+        "amp-api.podcasts.apple.com": "PROXY", "podcasters.apple.com": "PROXY",
+        "podcastsconnect.apple.com": "PROXY", "shazam.com": "PROXY", "www.shazam.com": "PROXY",
+        "podcasts-demo.apple.com": "DIRECT", "shazam-demo.apple.com": "DIRECT",
         "upload.appleschoolcontent.com": "DIRECT", "icons.axm-usercontent-apple.com": "DIRECT",
         "appldnld.apple.com.edgesuite.net": "DIRECT", "valid.origin-apple.com.akadns.net": "DIRECT",
         "certs-lb.apple.com.akadns.net": "DIRECT", "www.apple.com.edgekey.net": "DIRECT",

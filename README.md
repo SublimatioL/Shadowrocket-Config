@@ -14,8 +14,9 @@ Personal settings with IPv6 enabled, without IPv6 preference.
 
 - Nodes and subscriptions are not included.
 - Forced client-side resolution is off; remote DNS depends on the node.
-- Real-IP exceptions cover local services, Apple Push and iCloud Mail, QQ, WeChat, mini-programs, major payment domains, Taobao, JD and Pinduoduo.
-- Unclassified domains evaluate GEOIP,CN via proxied ECS DoH before FINAL,PROXY; using the Loyalsoldier/geoip database in Settings is recommended.
+- Direct traffic and node hostnames use AliDNS and DNSPod over HTTPS. Default and fallback DoH use the proxy.
+- Real-IP exceptions cover local services, Apple Push and iCloud Mail, messaging, payments and shopping. Selected image and asset hosts use normal mapping.
+- GeoIP checks available addresses without requesting a lookup. Unmatched domains use the proxy.
 - Rules use checked snapshots. Update the profile to receive a newer snapshot.
 - Shared cloud domains use scoped mainland storage rules.
 - Blocked or region-restricted Apple services (Apple Intelligence, Siri, Private Relay, Apple TV+, Apple News, Apple Books, Apple Fitness+) use PROXY ahead of general Apple and iCloud DIRECT rules.

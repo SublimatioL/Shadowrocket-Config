@@ -68,15 +68,47 @@ class ProfileTests(unittest.TestCase):
     def test_rejects_dot_keyword_before_geoip(self):
         original = rules.PROFILE.read_text(encoding="utf-8")
         self.check_rejected_profile(original, original.replace(
-            "GEOIP,CN,DIRECT\n",
-            "DOMAIN-KEYWORD,.,PROXY\nGEOIP,CN,DIRECT\n", 1,
+            "GEOIP,CN,DIRECT,no-resolve\n",
+            "DOMAIN-KEYWORD,.,PROXY\nGEOIP,CN,DIRECT,no-resolve\n", 1,
         ), "unclassified keyword catch-all")
 
-    def test_rejects_no_resolve_on_geoip(self):
+    def test_requires_no_resolve_on_geoip(self):
         original = rules.PROFILE.read_text(encoding="utf-8")
         self.check_rejected_profile(original, original.replace(
-            "GEOIP,CN,DIRECT\n", "GEOIP,CN,DIRECT,no-resolve\n", 1,
+            "GEOIP,CN,DIRECT,no-resolve\n", "GEOIP,CN,DIRECT\n", 1,
         ), "tail geoip fallback")
+
+    def test_rejects_dns_bypass_or_forced_subnet(self):
+        original = rules.PROFILE.read_text(encoding="utf-8")
+        for fragment in ("", "#proxy&ecs=223.5.5.0/24&ecs-override=true"):
+            with self.subTest(fragment=fragment):
+                self.check_rejected_profile(original, original.replace(
+                    "/dns-query#proxy", "/dns-query" + fragment, 1,
+                ), "dns-server")
+        for fallback in ("system", "https://doh.pub/dns-query", "https://8.8.8.8/dns-query"):
+            with self.subTest(fallback=fallback):
+                self.check_rejected_profile(original, original.replace(
+                    "fallback-dns-server = ", f"fallback-dns-server = {fallback},", 1,
+                ), "fallback-dns-server")
+
+    def test_requires_direct_and_node_doh(self):
+        original = rules.PROFILE.read_text(encoding="utf-8")
+        for key in ("direct-dns-server", "proxy-dns-server"):
+            with self.subTest(key=key):
+                self.check_rejected_profile(original, original.replace(
+                    key + " = ", key + " = system,", 1,
+                ), key)
+        self.check_rejected_profile(original, original.replace(
+            "doh.pub = 1.12.12.12,120.53.53.53", "doh.pub = 8.8.8.8", 1,
+        ), "doh.pub")
+
+    def test_web_and_asset_routes_do_not_depend_on_remote_tables(self):
+        original = rules.PROFILE.read_text(encoding="utf-8")
+        for domain in ("sina.com.cn", "autoimg.cn", "alicdn.com"):
+            with self.subTest(domain=domain):
+                self.check_rejected_profile(original, original.replace(
+                    f"DOMAIN-SUFFIX,{domain},DIRECT\n", "", 1,
+                ), domain)
 
     def test_rejects_public_dns_in_tun_excluded_routes(self):
         original = rules.PROFILE.read_text(encoding="utf-8")

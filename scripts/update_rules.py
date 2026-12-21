@@ -29,9 +29,14 @@ APP_REAL_IP_DOMAINS = (
     "weixinbridge.com", "tenpay.com", "gtimg.com", "gtimg.cn",
     "qpic.cn", "qlogo.cn", "unionpay.com", "unionpaysecure.com",
     "95516.com", "chinapay.com", "chinaums.com", "alipay.com",
-    "alipayobjects.com", "taobao.com", "tmall.com", "tbcdn.cn",
-    "alicdn.com", "jd.com", "360buyimg.com", "jdpay.com",
-    "pinduoduo.com", "yangkeduo.com", "pddpic.com",
+    "alipayobjects.com", "taobao.com", "tmall.com", "jd.com", "jdpay.com",
+    "pinduoduo.com", "yangkeduo.com",
+)
+ASSET_DOMAINS = ("tbcdn.cn", "alicdn.com", "360buyimg.com", "pddpic.com")
+WEB_DOMAINS = (
+    "sina.com.cn", "sina.cn", "thepaper.cn", "people.com.cn", "news.cn",
+    "chinanews.com.cn", "10086.cn", "189.cn", "chinatelecom.com.cn",
+    "chsi.com.cn", "360.cn", "acfun.cn", "autohome.com.cn", "autoimg.cn",
 )
 PAYMENT_DOMAINS = (
     "unionpay.com", "unionpay.net", "unionpaysecure.com", "chinaunionpay.com",
@@ -218,29 +223,18 @@ def check_profile(proxy_text, pending=False):
         assert general[key] == "false", key
     assert general["always-ip-address"] == "false", "always-ip-address"
     assert general["udp-policy-not-supported-behaviour"] == "REJECT"
-    proxy_dns_fragment = "proxy&ecs=223.5.5.0/24&ecs-override=true"
-    assert "system" not in general["fallback-dns-server"]
-    domestic_dns = {
-        "https://223.5.5.5/dns-query#no-h3", "https://1.12.12.12/dns-query#no-h3",
+    assert general["use-local-host-item-for-proxy"] == "false", "use-local-host-item-for-proxy"
+    domestic_hosts = {
+        "dns.alidns.com": ["223.5.5.5", "223.6.6.6"],
+        "doh.pub": ["1.12.12.12", "120.53.53.53"],
     }
-    domestic_dns_ips = set()
+    domestic_dns = [f"https://{host}/dns-query" for host in domestic_hosts]
     for key in ("direct-dns-server", "proxy-dns-server"):
-        values = general[key].split(",")
-        assert set(values) == domestic_dns, key
-        for value in values:
-            endpoint = urlsplit(value)
-            assert endpoint.scheme == "https" and endpoint.path == "/dns-query", key
-            assert endpoint.fragment == "no-h3", key
-            assert ipaddress.ip_address(endpoint.hostname).version == 4, key
-            domestic_dns_ips.add(endpoint.hostname)
-    foreign_dns_ips = set()
-    for key in ("dns-server", "fallback-dns-server"):
-        for value in general[key].split(","):
-            endpoint = urlsplit(value)
-            assert endpoint.scheme == "https" and endpoint.fragment == proxy_dns_fragment, key
-            assert endpoint.path == "/dns-query", key
-            assert endpoint.hostname in {"8.8.8.8", "8.8.4.4"}, key
-            foreign_dns_ips.add(endpoint.hostname)
+        assert general[key].split(",") == domestic_dns, key
+    foreign_dns_ips = ("1.1.1.1", "8.8.8.8")
+    foreign_dns = [f"https://{ip}/dns-query#proxy" for ip in foreign_dns_ips]
+    assert general["dns-server"].split(",") == foreign_dns, "dns-server"
+    assert general["fallback-dns-server"] == foreign_dns[-1], "fallback-dns-server"
     excluded_nets = [
         ipaddress.ip_network(item)
         for item in general["tun-excluded-routes"].split(",")
@@ -287,10 +281,10 @@ def check_profile(proxy_text, pending=False):
     ):
         assert rules.index(apple_proxy_rule) < apple_direct_idx, "Apple proxy must precede Apple direct"
     first_remote = next(i for i, row in enumerate(rules) if row[0] == "RULE-SET")
-    for hostname in ("dns.alidns.com", "doh.pub"):
+    for hostname, addresses in domestic_hosts.items():
+        assert settings["Host"].get(hostname, "").split(",") == addresses, hostname
         assert rules.index(["DOMAIN", hostname, "DIRECT"]) < first_remote
-        for address in settings["Host"][hostname].split(","):
-            assert ipaddress.ip_address(address).version == 4
+        for address in addresses:
             assert rules.index([
                 "IP-CIDR", address + "/32", "DIRECT", "no-resolve",
             ]) < first_remote
@@ -298,16 +292,12 @@ def check_profile(proxy_text, pending=False):
         assert rules.index([
             "IP-CIDR6", cidr, "DIRECT", "no-resolve",
         ]) < first_remote
-    for address in domestic_dns_ips:
-        assert rules.index([
-            "IP-CIDR", address + "/32", "DIRECT", "no-resolve",
-        ]) < first_remote
     for address in foreign_dns_ips:
         assert rules.index([
             "IP-CIDR", address + "/32", "PROXY", "no-resolve",
         ]) < first_remote
-    for domain in PAYMENT_DOMAINS:
-        assert rules.index(["DOMAIN-SUFFIX", domain, "DIRECT"]) < first_remote
+    for domain in PAYMENT_DOMAINS + WEB_DOMAINS + ASSET_DOMAINS:
+        assert ["DOMAIN-SUFFIX", domain, "DIRECT"] in rules[:first_remote], domain
     direct = read_domain_rules(DIRECT_PATH.read_text(encoding="utf-8"))
     proxy = read_domain_rules(proxy_text)
     assert direct == filter_rules(direct)
@@ -324,19 +314,18 @@ def check_profile(proxy_text, pending=False):
         expected_urls = snapshot_urls(ref)
         assert all(row[1] == expected_urls[row[1].rsplit("/", 1)[-1]] for row in remote_rules)
     assert ["DOMAIN-KEYWORD", ".", "PROXY"] not in rules, "unclassified keyword catch-all"
-    assert rules[-2:] == [["GEOIP", "CN", "DIRECT"], ["FINAL", "PROXY"]], "tail geoip fallback"
+    assert rules[-2:] == [["GEOIP", "CN", "DIRECT", "no-resolve"], ["FINAL", "PROXY"]], "tail geoip fallback"
+    assert not any(row[0] in {"GEOIP", "FINAL"} for row in rules[:-2]), "early fallback"
     for row in rules:
         if row[0] in {"IP-CIDR", "IP-CIDR6"}:
             assert row[-1] == "no-resolve", row
-        if row[0] == "GEOIP":
-            assert row == ["GEOIP", "CN", "DIRECT"], row
         if row[0] == "IP-CIDR":
             assert not ipaddress.ip_network(row[1]).overlaps(
                 ipaddress.ip_network("198.18.0.0/15")
             ), row
     tables = {"proxy.txt": proxy, "direct.list": direct}
 
-    def policy(domain, remote_available=True):
+    def policy(domain, remote_available=True, *, known_country=None):
         for row in rules:
             kind = row[0]
             if kind == "RULE-SET":
@@ -345,12 +334,19 @@ def check_profile(proxy_text, pending=False):
                 table = tables.get(row[1].rsplit("/", 1)[-1], ())
                 if any(matches(*entry, domain) for entry in table):
                     return row[2]
+            elif kind == "GEOIP":
+                if known_country == row[1]:
+                    return row[2]
             elif matches(kind, row[1], domain):
                 return row[2]
             elif kind == "FINAL":
                 return row[1]
         raise ValueError(f"No route: {domain}")
 
+    # Model only the fallback decision, not an IP database or a DNS lookup.
+    unmatched = "unclassified-review-sample.example"
+    assert policy(unmatched, known_country="CN") == "DIRECT"
+    assert policy(unmatched, known_country="US") == "PROXY"
     cases = {
         "localhost": "DIRECT", "printer.local": "DIRECT",
         "nas.home.arpa": "DIRECT", "dns.alidns.com": "DIRECT",
@@ -366,7 +362,7 @@ def check_profile(proxy_text, pending=False):
         "web.telegram.org": "PROXY", "www.google.cn": "PROXY",
         "www.alibabacloud.com": "PROXY",
         "unclassified-review-sample.cn": "PROXY",
-        "unclassified-review-sample.example": "PROXY",
+        unmatched: "PROXY",
         "unclassified-review-sample.aliyun.com": "PROXY",
         "unclassified-review-sample.jdcloud.com": "PROXY",
         "user.95516.com": "DIRECT", "wallet.95516.com": "DIRECT",
@@ -406,9 +402,9 @@ def check_profile(proxy_text, pending=False):
     ):
         cases[domain] = "PROXY"
         cases["review-bucket." + domain] = "PROXY"
-    for domain in PAYMENT_DOMAINS:
+    for domain in PAYMENT_DOMAINS + WEB_DOMAINS + ASSET_DOMAINS:
         cases[domain] = "DIRECT"
-        cases["api." + domain] = "DIRECT"
+        cases[("api." if domain in PAYMENT_DOMAINS else "www.") + domain] = "DIRECT"
         cases[domain + ".unrelated.example"] = "PROXY"
     for domain in APP_REAL_IP_DOMAINS:
         for sample in (domain, "media." + domain):

@@ -1,5 +1,5 @@
 # Modified from Loyalsoldier/surge-rules; GPL-3.0
-# Source: https://raw.githubusercontent.com/Loyalsoldier/surge-rules/85cf22c1e3498181dca4c4ed30ebfc6e8e8fd795/ruleset/direct.txt
+# Source: https://raw.githubusercontent.com/Loyalsoldier/surge-rules/eeca96bd5d163b642b0c05024442347bb6f8e720/ruleset/direct.txt
 # Regional additions: cloud-direct.list
 DOMAIN,account-cn.alibabacloud.com
 DOMAIN,ads3-normal-hl.zijieapi.com
